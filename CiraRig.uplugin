@@ -1,0 +1,22 @@
+{
+	"FileVersion": 3,
+	"Version": 1,
+	"VersionName": "0.1.0",
+	"FriendlyName": "CiraRig",
+	"Description": "Procedural look and aim nodes for Control Rig.",
+	"Category": "Animation",
+	"EngineVersion": "5.8.0",
+	"CanContainContent": false,
+	"Installed": false,
+	"Modules": [
+		{
+			"Name": "CiraRig",
+			"Type": "Runtime",
+			"LoadingPhase": "Default"
+		}
+	],
+	"Plugins": [
+		{ "Name": "ControlRig", "Enabled": true },
+		{ "Name": "RigVM", "Enabled": true }
+	]
+}

@@ -1,0 +1,18 @@
+# Unreal build output
+Binaries/
+Intermediate/
+Saved/
+DerivedDataCache/
+
+# IDE files
+.vs/
+.vscode/
+.idea/
+*.sln
+*.suo
+
+# Compiler output
+*.obj
+*.exe
+*.pdb
+*.ilk
