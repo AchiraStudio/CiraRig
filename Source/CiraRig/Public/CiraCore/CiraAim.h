@@ -1,7 +1,7 @@
 // Aim chain solver, aim target clamping and smoothing. No engine dependency.
 #pragma once
 
-#include "CiraMath.h"
+#include "CiraMotion.h"
 
 namespace cira
 {
@@ -58,6 +58,8 @@ namespace cira
 		double Fraction = 1.0;
 		double MaxAngle = kPi; // radians
 		double UprightWeight = 0.0;
+		RotationLimit Limit;   // extra limit on top of MaxAngle
+		Quat LimitFrame;       // frame the extra limit is described in
 	};
 
 	struct AimSource
@@ -100,6 +102,7 @@ namespace cira
 			Quat Delta = SolveAimRotation(Pivot, AimOrigin(Aim), AimDirection(Aim), Target);
 			Delta = Scale(Delta, ClampValue(Bones[Index].Fraction, 0.0, 1.0));
 			Delta = LimitAngle(Delta, Bones[Index].MaxAngle);
+			Delta = ClampRotationInFrame(Delta, Bones[Index].LimitFrame, Bones[Index].Limit);
 
 			if (bHasLevel && Bones[Index].UprightWeight > 0.0)
 			{

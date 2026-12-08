@@ -12,7 +12,13 @@ public class CiraRig : ModuleRules
 			"CoreUObject",
 			"Engine",
 			"RigVM",
-			"ControlRig"
+			"ControlRig",
+			"PhysicsCore"
+		});
+
+		PrivateDependencyModuleNames.AddRange(new string[]
+		{
+			"AIModule"
 		});
 	}
 }

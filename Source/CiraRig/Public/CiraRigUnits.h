@@ -1,8 +1,9 @@
-// Control Rig nodes. The math lives in CiraCore/; these only move data in and out.
+// Aim nodes. The math lives in CiraCore/; these only move data in and out.
 #pragma once
 
 #include "CoreMinimal.h"
 #include "Units/RigUnit.h"
+#include "CiraRigTypes.h"
 #include "CiraRigUnits.generated.h"
 
 USTRUCT(BlueprintType)
@@ -23,24 +24,12 @@ struct CIRARIG_API FCiraAimBone
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "CiraRig", meta = (Input, ClampMin = "0", ClampMax = "1"))
 	float UprightWeight = 1.f;
 
-	// Seconds to cover half the remaining distance. 0 is instant.
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "CiraRig", meta = (Input, ClampMin = "0"))
-	float SmoothingHalfLife = 0.f;
-};
-
-USTRUCT(BlueprintType)
-struct CIRARIG_API FCiraLimb
-{
-	GENERATED_BODY()
+	// Optional extra limit, described in the node's Limit Frame.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "CiraRig", meta = (Input))
+	FCiraRotationLimit Limit;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "CiraRig", meta = (Input))
-	FRigElementKey Upper;
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "CiraRig", meta = (Input))
-	FRigElementKey Lower;
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "CiraRig", meta = (Input))
-	FRigElementKey End;
+	FCiraSpring Smoothing;
 };
 
 // Keeps an aim target inside a yaw/pitch range.
@@ -72,6 +61,13 @@ struct CIRARIG_API FRigUnit_CiraClampAimTarget : public FRigUnit
 	UPROPERTY(meta = (Input))
 	bool bReset = false;
 
+	// Ignore Target and sweep around the allowed range, to preview the limits.
+	UPROPERTY(meta = (Input))
+	bool bDemoMode = false;
+
+	UPROPERTY(meta = (Input))
+	bool bDebug = false;
+
 	UPROPERTY(meta = (Output))
 	FVector Result = FVector::ZeroVector;
 
@@ -99,15 +95,29 @@ struct CIRARIG_API FRigUnit_CiraAimChain : public FRigUnitMutable
 	FVector AimOffset = FVector::ZeroVector;
 
 	UPROPERTY(meta = (Input))
+	ECiraAimMode AimMode = ECiraAimMode::LocalAxis;
+
+	UPROPERTY(meta = (Input))
 	FVector AimAxis = FVector(0.0, 1.0, 0.0);
+
+	// Rig-space point used by the Reference Target aim mode.
+	UPROPERTY(meta = (Input))
+	FVector ReferenceTarget = FVector(0.0, 100.0, 165.0);
 
 	// Parent first.
 	UPROPERTY(meta = (Input, ExpandByDefault))
 	TArray<FCiraAimBone> Bones;
 
-	// Limbs whose end stays where the incoming pose put it, normally the legs.
+	// Frame of the per-bone limits. The default suits a character facing +Y.
+	UPROPERTY(meta = (Input))
+	FRotator LimitFrame = FRotator(0.0, 90.0, 0.0);
+
+	// Limbs to restore after aiming, normally the legs.
 	UPROPERTY(meta = (Input))
 	TArray<FCiraLimb> Limbs;
+
+	UPROPERTY(meta = (Input))
+	FCiraLimbSettings LimbSettings;
 
 	UPROPERTY(meta = (Input))
 	FVector WorldUp = FVector(0.0, 0.0, 1.0);
@@ -115,13 +125,23 @@ struct CIRARIG_API FRigUnit_CiraAimChain : public FRigUnitMutable
 	UPROPERTY(meta = (Input))
 	float UprightFadeDegrees = 20.f;
 
+	// Above 0 holds the correction from when it left 0, so reload or recoil animation shows.
+	UPROPERTY(meta = (Input, ClampMin = "0", ClampMax = "1"))
+	float AimLockWeight = 0.f;
+
 	UPROPERTY(meta = (Input, ClampMin = "0", ClampMax = "1"))
 	float Weight = 1.f;
+
+	UPROPERTY(meta = (Input))
+	bool bDebug = false;
 
 	UPROPERTY(meta = (Output))
 	float AimErrorDegrees = 0.f;
 
 	// State kept between evaluations.
 	UPROPERTY(transient)
-	TArray<FQuat> SmoothedDeltas;
+	TArray<FCiraSpringState> Springs;
+
+	UPROPERTY(transient)
+	TArray<FQuat> LockedDeltas;
 };

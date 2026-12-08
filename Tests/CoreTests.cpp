@@ -4,6 +4,7 @@
 
 #include "CiraCore/CiraAim.h"
 #include "CiraCore/CiraLimb.h"
+#include "CiraCore/CiraView.h"
 
 using namespace cira;
 
@@ -205,8 +206,20 @@ static void TestSmoothing()
 	EXPECT(AngleOf(Inverse(Slow) * Fast) < 1e-6);
 }
 
+#include "ViewTests.h"
+#include "MotionTests.h"
+
 int main()
 {
+	TestViewDirections();
+	TestViewMatchesCamera();
+	TestCameraEffects();
+	TestViewAngles();
+	TestRotationLimits();
+	TestSprings();
+	TestEyes();
+	TestToggle();
+	TestLimbOptions();
 	TestAimRotationIsExact();
 	TestChainHitsTarget();
 	TestChainRespectsLimits();

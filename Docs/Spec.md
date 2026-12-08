@@ -1,86 +1,130 @@
-# CiraRig 0.1 spec
+# CiraRig 0.2 spec
 
-CiraRig is a set of Control Rig nodes for procedural look and aim, layered on top of
-existing animation. Version 0.1 covers third-person look/aim only.
+CiraRig is a set of Control Rig nodes for procedural look, aim and first-person view,
+layered on top of existing animation.
 
 ## Conventions
 
-- All positions are in rig (global) space.
-- A "frame" rotation means X = forward, Y = right, Z = up.
-- Angles exposed on nodes are in degrees.
+- All node positions are in rig (global) space. Blueprint functions use world space.
+- A "frame" or view rotation means X = forward, Y = right, Z = up.
+- Angles are in degrees.
 - Each node works from the incoming pose; limits are measured from that pose.
+- Chains are listed parent first.
 
-## Node: Cira Clamp Aim Target
+## Shared settings
 
-Keeps a target inside the range the character can reasonably aim at.
+**Spring** (smoothing): Enabled, Strength (frequency in Hz when undamped), Damping
+(1 = no overshoot). The step is exact, so it behaves the same at any frame rate. The
+first evaluation snaps to the target.
 
-| Input | Meaning | Default |
-|---|---|---|
-| Target | Raw target position | |
-| Space | Origin and forward direction of the range (place the origin near eye height) | yaw 90, height 150 |
-| Yaw Range | Min/max left-right angle | -110 to 110 |
-| Pitch Range | Min/max down-up angle | -60 to 60 |
-| Hysteresis Degrees | Beyond this yaw the target counts as "behind", and the side already chosen is kept. 180 turns it off | 150 |
-| Reset | Forget the remembered side | false |
+**Rotation limit**: None, SwingTwist (max twist about Z, max swing away from it) or
+Euler (separate pitch, yaw and roll ranges).
 
-Output: **Result**, the target with yaw and pitch limited and distance unchanged.
+**Limb**: upper, lower and end elements, with a mode:
 
-## Node: Cira Aim Chain
+| Mode | The limb end |
+|---|---|
+| Disabled | is left alone |
+| Keep In Place | returns to where the incoming pose put it |
+| Keep Relative To Reference | keeps its offset from the reference element |
+| Pin To Reference | is pulled onto the reference element |
 
-Rotates a chain of bones, parent first, so that a ray from the aim element passes
-through the target.
+**Limb settings**: Min Bend Degrees and Force Min Bend (avoid snapping straight),
+Allow Stretch and Lower Stretch Ratio, Twist Weight and twist limits (turn the whole
+limb about its root-to-end line to help the end rotation).
 
-| Input | Meaning | Default |
-|---|---|---|
-| Target | Position to aim at | |
-| Aim Element | Element that aims (head, eye or point-of-view bone) | |
-| Aim Offset | Ray start, local to the aim element | 0,0,0 |
-| Aim Axis | Ray direction, local to the aim element | 0,1,0 |
-| Bones | Chain entries, see below | |
-| Limbs | Limbs whose end must stay where the animation put it (normally the feet) | |
-| World Up | Used to keep the aim element upright | 0,0,1 |
-| Upright Fade Degrees | Upright correction fades out this close to straight up or down | 20 |
-| Weight | Blend of the whole node | 1 |
+## Aiming
 
-Output: **Aim Error Degrees**, the remaining angle between the ray and the target.
+### Cira Clamp Aim Target
 
-Each chain entry:
+Limits a target to a yaw and pitch range seen from **Space**, keeping its distance.
+Past **Hysteresis Degrees** the target counts as behind, and the side already chosen
+is kept. **Demo Mode** sweeps the range to preview it.
 
-| Field | Meaning | Default |
-|---|---|---|
-| Bone | The bone to rotate | |
-| Fraction | Share of the *remaining* correction this bone takes. Use 1 on the last bone for exact aim | 0.25 |
-| Max Angle Degrees | Limit on this bone's aiming rotation | 30 |
-| Upright Weight | How strongly to cancel head tilt caused by aiming sideways | 1 |
-| Smoothing Half Life | Seconds to cover half the remaining distance to the solved rotation. 0 is instant | 0 |
+### Cira Aim Chain
 
-The upright correction twists around the line from the bone to the target, so it does
-not change how close the aim is. It is applied after Max Angle and can add to it.
+Rotates a bone chain so that a ray from the aim element passes through the target.
 
-Each bone must be an ancestor of the next one, and the last bone must be the aim
-element or an ancestor of it.
+| Input | Meaning |
+|---|---|
+| Aim Element, Aim Offset | Where the ray starts |
+| Aim Mode | Local Axis uses Aim Axis. Reference Target uses the direction to a point in the incoming pose, so animated head turns survive |
+| Bones | Per bone: Fraction of the remaining correction, Max Angle, Upright Weight, extra Limit (in Limit Frame), Smoothing |
+| Limbs, Limb Settings | Restored after aiming |
+| Upright Fade Degrees | Tilt correction fades out this close to straight up or down |
+| Aim Lock Weight | Above 0 holds the correction from the moment the lock began |
+| Weight | Blend of the whole node |
 
-## Limb preservation
+Output: **Aim Error Degrees**.
 
-For every entry in Limbs (upper, lower, end) the node records the pose before aiming
-and afterwards bends the limb so the end returns to its recorded position and rotation.
-The solve starts from the recorded limb pose, so the knee keeps its original direction.
-If the end is out of reach the limb straightens towards it. There is no stretching.
+The tilt correction twists around the line from the bone to the target, so it does not
+change how close the aim is. It is applied after the limits and can add to them.
 
-## Accuracy
+With smoothing and lock off, Weight 1, a last bone with Fraction 1 and no limit
+reached, the ray passes through the target. A target very close to the character may
+have no solution.
 
-With smoothing off, Weight 1, a last bone with Fraction 1 and no limit reached, the ray
-passes through the target. Exceptions: a target very close to the character may have no
-solution, and the node then points the ray's direction as near as it can.
+### Cira Aim Eyes
 
-## Not in 0.1
+Turns each eye towards a shared target within Max Angle. **Keep Eyes Focused** limits
+the target so both eyes meet at one point. **Saccades** add small repeatable gaze jumps
+(seed, interval, pitch and yaw size). Smoothing is applied relative to the head.
 
-Automatic setup from bone names, debug drawing, preserve/stretch options, Euler
-(per-axis) bone limits, aim lock, weapon handling, first person, eyes, spray.
+## First person
 
-## Later
+Order in the graph: raw view, then **Camera**, then **View**, with **Aim Target**
+branching off the camera output.
 
-1. Weapon: aim the muzzle, hands follow, aim down sights, recoil kick, sway and bob.
-2. First person: camera-driven body, head bob, landing dip, wall collision.
-3. Eyes and NPC look-at.
-4. Editor tools: automatic setup, recoil pattern editor.
+### Cira First Person Camera
+
+Shapes the raw view (eye position and look direction) in this order:
+
+1. Position spring (crouching, steps). A jump over 100 units skips it.
+2. Forward and up offset that ramps in while looking down.
+3. Head bob from horizontal speed: up/down and pitch once per step, side and roll once
+   per two steps.
+4. Idle sway that fades out with speed and does not loop.
+5. Landing dip, detected from the In Air flag and sized by falling speed.
+6. Two sphere sweeps against walls: from the raw eye position, then from a safe point
+   inside the body. The owner, its attachments and (optionally) pawns are ignored.
+
+### Cira First Person View
+
+1. Shares the rotation between the camera point and the wanted view over the chain.
+   The last bone takes all that is left, so the view always matches.
+2. Moves the chain root so the camera point reaches the wanted position, up to Max
+   Body Offset.
+3. Restores limbs, normally the feet.
+
+Outputs: **Final Camera** and **Position Error**.
+
+### Cira First Person Aim Target
+
+Line or sphere trace along the view. Outputs the hit point, or the point at Max
+Distance.
+
+## Helpers
+
+| Node | Purpose |
+|---|---|
+| Cira Smooth Toggle | Bool to eased 0..1 weight |
+| Cira Adjust Limb | Bend a limb so an effector on it matches a transform |
+| Cira Capture Limbs / Restore Limbs | Preserve hands or feet across other nodes |
+| Cira Capture Item / Restore Item | Preserve one element across other nodes |
+| Cira Spring Rotation Clamped | Smoothed rotation offset whose path stays inside its limits |
+
+## Blueprint functions
+
+| Function | Purpose |
+|---|---|
+| Get Focal Point | AI focus, player screen-centre trace, or a point ahead |
+| Get Pawn View Transform | Eye position and view rotation, the input for first person |
+| Sync Control Rotation To Player View | Keep look direction after an animated camera |
+
+## Not done
+
+- Automatic setup from bone names. Every bone is picked by hand.
+- Weapon handling and spray/recoil.
+- Per-limb stretch settings (one set per node).
+- Only simple debug lines, no cones or clamp overlays.
+- Landings supplied by hand (they are detected from the In Air flag).

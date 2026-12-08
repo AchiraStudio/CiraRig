@@ -1,9 +1,9 @@
 {
 	"FileVersion": 3,
-	"Version": 1,
-	"VersionName": "0.1.0",
+	"Version": 2,
+	"VersionName": "0.2.0",
 	"FriendlyName": "CiraRig",
-	"Description": "Procedural look and aim nodes for Control Rig.",
+	"Description": "Procedural look, aim and first-person nodes for Control Rig.",
 	"Category": "Animation",
 	"EngineVersion": "5.8.0",
 	"CanContainContent": false,
