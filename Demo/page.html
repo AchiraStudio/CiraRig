@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CiraRig body pull</title>
+<meta name="claude:search" content="Interactive demo of a full-body inverse kinematics solver. Drag a figure's hand and the arm, torso, hips and feet join in until it walks. Also plays a magazine reload and four melee attacks at a movable target. Yellow, black and white 3D figure on a grid.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1a1a19);--ink:light-dark(#111,#f3f3ef);--floor:light-dark(#d8d8d4,#2a2a28);--line:light-dark(#bdbdb8,#3b3b38);--limb:light-dark(#2b2b2a,#d5d5cf);--on:#ffe600}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;height:100vh;height:100dvh;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:16px/1.45 "Hanken Grotesk",system-ui,sans-serif;overflow:hidden}
+header{padding:16px 16px 10px;display:flex;flex-wrap:wrap;gap:10px 28px;align-items:end;justify-content:space-between}
+h1{font-size:32px;line-height:1.05;font-weight:500;margin:0}
+p{margin:4px 0 0}
+nav,#acts{display:flex;flex-wrap:wrap;gap:8px}
+button{font:inherit;font-weight:500;min-height:44px;padding:0 16px;border:1.5px solid var(--ink);background:none;color:inherit;border-radius:0;cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+button:focus-visible{outline:3px solid var(--on);outline-offset:2px}
+main{flex:1;position:relative}
+canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+#acts{position:absolute;left:16px;top:8px;right:16px}
+#acts button{background:var(--bg)}#acts button[aria-pressed=true]{background:var(--ink)}
+ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,1fr)}
+li{padding:12px 16px;font-weight:500;border-top:1.5px solid var(--ink)}
+li.on{background:var(--on);color:#111}
+</style></head><body>
+<header><div><h1>CiraRig body pull</h1><p id="hint">Drag a hand, further and further. Drag the background to look around.</p></div>
+<nav id="modes"><button data-m="0" aria-pressed="true">Drag</button><button data-m="1" aria-pressed="false">Reload</button><button data-m="2" aria-pressed="false">Melee</button></nav></header>
+<main><canvas id="c"></canvas><div id="acts"></div></main>
+<ol id="stages"><li>Arm</li><li>Torso</li><li>Hips</li><li>Steps</li></ol>
+<script>
+{
+const WASM="@WASM@";
+const $=i=>document.getElementById(i),cv=$('c'),g=cv.getContext('2d');
+const css=n=>{const e=document.createElement('i');e.style.color=`var(${n})`;document.body.append(e);const c=getComputedStyle(e).color;e.remove();return c};
+let col={};const paint=()=>{for(const n of['bg','ink','floor','line','limb','on'])col[n]=css('--'+n)};
+paint();matchMedia('(prefers-color-scheme:dark)').addEventListener('change',paint);new MutationObserver(paint).observe(document.documentElement,{attributes:true});
+const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+let W=0,H=0,yaw=-2.5,pitch=.2,eye=[20,0,85],mode=0,steps=true,X,P,I,drag=null,auto=!still,clock=0,wait=.6,style=0;
+const hands=[{p:[0,0,0],w:0},{p:[0,0,0],w:0}];let strike=[75,0,145];
+const size=()=>{const r=cv.getBoundingClientRect(),d=devicePixelRatio||1;W=r.width;H=r.height;cv.width=W*d;cv.height=H*d;g.setTransform(d,0,0,d,0,0)};
+const sizer=new ResizeObserver(size);sizer.observe(cv);
+const axes=()=>{const c=Math.cos,s=Math.sin;return{f:[c(pitch)*c(yaw),c(pitch)*s(yaw),-s(pitch)],r:[-s(yaw),c(yaw),0],u:[s(pitch)*c(yaw),s(pitch)*s(yaw),c(pitch)]}};
+const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],D=520;
+let A=axes();
+const zoom=()=>Math.min(H/250,W/200)*D;
+const pr=p=>{const q=[p[0]-eye[0],p[1]-eye[1],p[2]-eye[2]],z=D+dot(q,A.f),k=zoom()/Math.max(z,40);return[W/2+dot(q,A.r)*k,H*.56-dot(q,A.u)*k,z,k]};
+const pt=i=>[P[i*3],P[i*3+1],P[i*3+2]];
+const acts=()=>{const b=mode==0?[['steps','Allow steps',steps],['let','Let go',null]]:mode==1?[['play0','Play reload',null]]:['Jab','Hook','Overhead','Thrust'].map((n,i)=>['play'+i,n,null]);
+ $('acts').innerHTML=b.map(([i,t,p])=>`<button id="${i}"${p===null?'':` aria-pressed="${p}"`}>${t}</button>`).join('');
+ $('hint').textContent=['Drag a hand, further and further. Drag the background to look around.','One key list moves the hand between weapon, pouch and bolt.','Drag the target, then attack. Far targets make it step in.'][mode]};
+const setMode=m=>{mode=m;X.reset(m);hands.forEach(h=>h.w=0);wait=.5;clock=0;strike=[75,0,145];auto=!still;eye=[20,0,85];
+ yaw=[-2.5,-2.2,-2.3][m];document.querySelectorAll('#modes button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m==m));acts();$('stages').style.visibility='visible'};
+$('modes').onclick=e=>{const b=e.target.closest('button');if(b)setMode(+b.dataset.m)};
+$('acts').onclick=e=>{const b=e.target.closest('button');if(!b)return;auto=false;
+ if(b.id=='steps'){steps=!steps;X.allowSteps(steps?1:0);b.setAttribute('aria-pressed',steps)}
+ else if(b.id=='let')hands.forEach(h=>h.w=0);else X.play(+b.id.slice(4))};
+cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);const x=e.offsetX,y=e.offsetY;drag={x,y,kind:'look'};
+ const near=mode==0?[10,13].map((i,h)=>({h,q:pr(pt(i))})):mode==2?[{h:-1,q:pr(strike)}]:[];
+ let best=46;for(const n of near){const d=Math.hypot(n.q[0]-x,n.q[1]-y);if(d<best){best=d;drag={x,y,kind:n.h<0?'strike':'hand',h:n.h}}}
+ if(drag.kind=='hand'){if(auto)hands.forEach(h=>h.w=0);const h=hands[drag.h];h.p=pt(drag.h?13:10);h.w=1}
+ if(drag.kind!='look')auto=false};
+cv.onpointermove=e=>{if(!drag)return;const dx=e.offsetX-drag.x,dy=e.offsetY-drag.y;drag.x=e.offsetX;drag.y=e.offsetY;
+ if(drag.kind=='look'){yaw+=dx*.008;pitch=Math.max(-.05,Math.min(1.3,pitch+dy*.006));return}};
+// Keeps the dragged point under the pointer, also while the camera follows the walk.
+const follow=()=>{if(!drag||drag.kind=='look')return;A=axes();const p=drag.kind=='hand'?hands[drag.h].p:strike,q=pr(p),dx=drag.x-q[0],dy=drag.y-q[1];
+ for(let i=0;i<3;i++)p[i]+=(A.r[i]*dx-A.u[i]*dy)/q[3];p[2]=Math.max(5,p[2])};
+cv.onpointerup=cv.onpointercancel=()=>drag=null;
+const line=(a,b,w,c,o)=>({z:(pr(a)[2]+pr(b)[2])/2,d(){const p=pr(a),q=pr(b);g.lineCap='round';g.beginPath();g.moveTo(p[0],p[1]);g.lineTo(q[0],q[1]);
+ if(o){g.lineWidth=w*p[3]+3;g.strokeStyle=col.bg;g.stroke()}g.lineWidth=Math.max(1,w*p[3]);g.strokeStyle=c;g.stroke()}});
+const ball=(a,r,c,ring)=>({z:pr(a)[2]-r,d(){const p=pr(a);g.beginPath();g.arc(p[0],p[1],r*p[3],0,7);g.fillStyle=c;g.fill();g.lineWidth=ring?2.5:1.5;g.strokeStyle=ring||col.bg;g.stroke()}});
+const draw=()=>{A=axes();g.fillStyle=col.bg;g.fillRect(0,0,W,H);
+ const an=pt(29),R=230,cx=Math.round(an[0]/50)*50,cy=Math.round(an[1]/50)*50;
+ g.fillStyle=col.floor;g.beginPath();for(let i=0;i<48;i++){const a=i/48*Math.PI*2,p=pr([an[0]+Math.cos(a)*R,an[1]+Math.sin(a)*R,0]);g.lineTo(p[0],p[1])}g.fill();
+ g.strokeStyle=col.line;g.lineWidth=1;for(let i=-5;i<=5;i++)for(const s of[0,1]){const o=(s?cy:cx)+i*50,m=o-(s?an[1]:an[0]),h=Math.sqrt(Math.max(0,R*R-m*m));if(!h)continue;
+  const a=pr(s?[an[0]-h,o,0]:[o,an[1]-h,0]),b=pr(s?[an[0]+h,o,0]:[o,an[1]+h,0]);g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(b[0],b[1]);g.stroke()}
+ for(const i of[16,20]){const f=pt(i),q=pr([f[0],f[1],0]);g.beginPath();g.ellipse(q[0],q[1],11*q[3],11*q[3]*Math.max(.12,Math.sin(pitch)),0,0,7);g.fillStyle=col.line;g.fill()}
+ const st=I[0],L=col.limb,Y=col.on,o=[],arm=a=>mode==0?hands[a].w>0:I[1]>=0&&(mode==1?a==1:a==0);
+ const to=st>=2?Y:L,hi=st>=3?Y:L;
+ for(let i=0;i<5;i++)o.push(line(pt(1+i),i<4?pt(2+i):pt(6),[21,22,24,27,20][i],to));
+ o.push(line(pt(8),pt(11),13,to),line(pt(14),pt(18),17,hi),line(pt(0),pt(1),20,hi),line(pt(6),pt(7),9,L),ball(pt(7),11.5,L));
+ for(const a of[0,1]){const s=8+3*a,l=14+4*a,c=arm(a)?Y:L,k=I[3+a]>0?Y:hi;
+  o.push(line(pt(s),pt(s+1),10,c,1),line(pt(s+1),pt(s+2),8.5,c,1),ball(pt(s+2),6,c,mode==0?col.ink:null));
+  o.push(line(pt(l),pt(l+1),15,k,1),line(pt(l+1),pt(l+2),11.5,k,1),line(pt(l+2),pt(l+3),8.5,k,1))}
+ if(mode==1)o.push(line(pt(22),pt(23),6,col.ink,1),line(pt(24),pt(25),5,col.ink),line(pt(26),pt(27),5.5,col.ink,1),ball(pt(30),7,col.ink));
+ if(mode==2)o.push(ball(strike,9,col.bg,col.ink),ball(strike,4,Y,col.ink));
+ o.sort((a,b)=>b.z-a.z).forEach(x=>x.d());
+ if(mode==0)hands.forEach((h,i)=>{if(h.w){const a=pr(pt(i?13:10)),b=pr(h.p);if(Math.hypot(a[0]-b[0],a[1]-b[1])>9){g.setLineDash([4,5]);g.lineWidth=2;g.strokeStyle=col.ink;g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(b[0],b[1]);g.stroke();g.setLineDash([])}}});
+ [...$('stages').children].forEach((e,i)=>e.classList.toggle('on',st>i))};
+const show=t=>{const s=Math.min(1,t/9),a=t*.55;hands[0].w=1;const r=35+230*Math.max(0,Math.sin(Math.min(t,99)*.32-.1))**2;hands[0].p=[20+r*Math.cos(a*.35),18+r*Math.sin(a*.35),118+14*Math.sin(a*1.7)]};
+const tick=dt=>{clock+=dt;follow();if(auto){if(mode==0)show(clock);else if(I[1]<0&&(wait-=dt)<0){if(mode==2)strike=[[80,0,145],[85,20,150],[100,-15,140],[115,10,125]][style%4].slice();X.play(style++%4);wait=1.3}}
+ hands.forEach((h,i)=>X.target(i,...h.p,h.w));X.strikeAt(...strike);X.step(dt);P=new Float64Array(X.memory.buffer,X.points(),120);I=new Float64Array(X.memory.buffer,X.info(),8);
+ const a=pt(29),k=1-Math.pow(.5,dt/.25);[a[0]+(mode==2?35:15),a[1],85].forEach((v,i)=>eye[i]+=(v-eye[i])*k)};
+let last=0;const loop=t=>{const dt=Math.min(.05,(t-last)/1000||0);last=t;if(W){tick(dt);draw()}requestAnimationFrame(loop)};
+const env={sin:Math.sin,cos:Math.cos,acos:Math.acos,asin:Math.asin,atan2:Math.atan2,exp:Math.exp,exp2:x=>2**x,pow:Math.pow,remainder:(a,b)=>{const n=a/b;let r=Math.round(n);if(Math.abs(n%1)===.5&&r%2)r--;return a-r*b}};
+WebAssembly.instantiate(Uint8Array.from(atob(WASM),c=>c.charCodeAt(0)),{env}).then(r=>{X=r.instance.exports;X.__wasm_call_ctors();setMode(0);tick(0);
+ self.demo={tick,draw,setMode,at:()=>pt(29).map(Math.round),hand:h=>pr(pt(h?13:10)),get I(){return I}};requestAnimationFrame(loop)}).catch(e=>{$('hint').textContent='This browser could not start the solver: '+e.message});
+}
+</script></body></html>

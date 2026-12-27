@@ -36,6 +36,8 @@ struct CIRARIG_API FCiraFocalSettings
 	FVector PreviewPoint = FVector(0.0, 500.0, 165.0);
 };
 
+class USkeletalMeshComponent;
+
 UCLASS()
 class CIRARIG_API UCiraRigLibrary : public UBlueprintFunctionLibrary
 {
@@ -54,4 +56,10 @@ public:
 	// animation-driven camera blends out.
 	UFUNCTION(BlueprintCallable, Category = "CiraRig")
 	static void SyncControlRotationToPlayerView(APawn* Pawn);
+
+	// Moves the pawn to where Cira Body Pull has walked its body, using the curves
+	// CiraWalkX, CiraWalkY and CiraWalkYaw. Call it every tick while pulling. The feet
+	// stay planted because the node works in world space. Returns the distance moved.
+	UFUNCTION(BlueprintCallable, Category = "CiraRig")
+	static float ApplyBodyWalk(APawn* Pawn, USkeletalMeshComponent* Mesh);
 };

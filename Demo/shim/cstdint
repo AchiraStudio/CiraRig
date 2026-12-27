@@ -1,0 +1,2 @@
+#pragma once
+namespace std { using uint32_t = unsigned int; }

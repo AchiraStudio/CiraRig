@@ -1,6 +1,7 @@
-# CiraRig 0.2 spec
+# CiraRig 0.3 spec
 
-CiraRig is a set of Control Rig nodes for procedural look, aim and first-person view,
+CiraRig is a set of Control Rig nodes for full-body pull, reload, melee, look,
+aim and first-person view,
 layered on top of existing animation.
 
 ## Conventions
@@ -103,6 +104,54 @@ Outputs: **Final Camera** and **Position Error**.
 Line or sphere trace along the view. Outputs the hit point, or the point at Max
 Distance.
 
+## Full-body pull
+
+### Cira Body Pull
+
+Solved in world space each frame:
+
+1. **Plan.** From where the feet stand, work out how far the hips must move for the hands
+   to reach with the torso's help. Low targets are met by crouching first.
+2. **Body.** The root follows that plan as a spring, led by the pull's speed so it does
+   not trail a steady drag. Beyond the turn dead zone it also turns.
+3. **Feet.** A foot steps when its place under the body is more than Step Trigger away.
+   One foot moves at a time (two with four legs), at most Max Step past the standing one.
+   Cadence rises with speed. Each landing can trace the ground.
+4. **Hips.** Knees bend before a leg runs out of length. A trailing foot rises onto its
+   toes. Hips sway over the standing foot and move against the torso's lean.
+5. **Torso.** Twist and lean are shared over the spine until the hand is within Arm
+   Comfort. The chest reacts first and the lower back follows.
+6. **Limbs.** Legs and pulled arms are solved exactly, last. Free arms swing.
+
+| Stage | Meaning |
+|---|---|
+| Arm, Torso, Hips, Step | The furthest part of the body that is helping |
+
+Guarantees checked by the tests, on a mannequin-sized figure on flat ground: a flat foot
+never slides, a planted leg is never longer than its bones by more than 1 cm, any target
+from 40 to 190 cm high within 4 m is reached, and the body comes to rest.
+
+If the actor is moved to the walked place, the pose does not change (Apply Body Walk
+relies on this).
+
+### Cira Action Path
+
+Moves a hand through timed keys. Each key is attached to an element and re-read every
+frame, so it follows a moving weapon. An unset Space means the animated hand, which is
+how a path blends in and out.
+
+| Arrive | At the key |
+|---|---|
+| Settle | the hand stops |
+| Flow | it passes through |
+| Strike | it arrives at twice the average speed |
+
+**Ahead** is the coming hit. Body Pull moves the hips and feet there during the wind-up
+and the torso during the strike.
+
+**Cira Reload Keys** and **Cira Melee Keys** build key lists. **Cira Action Timer** runs
+the clock.
+
 ## Helpers
 
 | Node | Purpose |
@@ -119,11 +168,16 @@ Distance.
 |---|---|
 | Get Focal Point | AI focus, player screen-centre trace, or a point ahead |
 | Get Pawn View Transform | Eye position and view rotation, the input for first person |
+| Apply Body Walk | Moves the pawn to where Body Pull has walked |
 | Sync Control Rotation To Player View | Keep look direction after an animated camera |
 
 ## Not done
 
-- Automatic setup from bone names. Every bone is picked by hand.
+- Automatic setup from bone names. Body Pull defaults to the UE5 mannequin; elsewhere
+  every bone is picked by hand.
+- Pulling a foot, the hips or the head. Only hands pull the body.
+- Clavicles do not move, and the pelvis turns but does not tilt.
+- Steps do not avoid walls or the other leg, so sharp turns can cross the feet.
 - Weapon handling and spray/recoil.
 - Per-limb stretch settings (one set per node).
 - Only simple debug lines, no cones or clamp overlays.

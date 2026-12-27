@@ -2,7 +2,9 @@
 #include <cstdio>
 #include <random>
 
+#include "CiraCore/CiraAction.h"
 #include "CiraCore/CiraAim.h"
+#include "CiraCore/CiraBody.h"
 #include "CiraCore/CiraLimb.h"
 #include "CiraCore/CiraView.h"
 
@@ -208,6 +210,8 @@ static void TestSmoothing()
 
 #include "ViewTests.h"
 #include "MotionTests.h"
+#include "BodyTests.h"
+#include "ActionTests.h"
 
 int main()
 {
@@ -227,6 +231,16 @@ int main()
 	TestTargetClamp();
 	TestLimb();
 	TestSmoothing();
+	TestBodyIsSmooth();
+	TestBodyStages();
+	TestBodyWalks();
+	TestBodyEverywhere();
+	TestBodyFollowsRoot();
+	TestBodyFixedFeet();
+	TestBodyReturnsHome();
+	TestActionPath();
+	TestMeleeLands();
+	TestActionPresets();
 	std::printf("%d checks, %d failed\n", GChecks, GFailures);
 	return GFailures == 0 ? 0 : 1;
 }

@@ -154,6 +154,25 @@ struct CIRARIG_API FCiraCapturedLimb
 	FTransform ReferenceOffset;
 };
 
+// Where a hand is about to go. Made by Cira Action Path for Cira Body Pull.
+USTRUCT(BlueprintType)
+struct CIRARIG_API FCiraAhead
+{
+	GENERATED_BODY()
+
+	// Rig space.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "CiraRig", meta = (Input, Output))
+	FVector Point = FVector::ZeroVector;
+
+	// How much the hips and feet head there before the hand does.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "CiraRig", meta = (Input, Output))
+	float Weight = 0.f;
+
+	// The hand is on its way, so the torso drives there too.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "CiraRig", meta = (Input, Output))
+	bool bStriking = false;
+};
+
 // Spring state kept between evaluations.
 USTRUCT()
 struct CIRARIG_API FCiraSpringState

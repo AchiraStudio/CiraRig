@@ -1,6 +1,7 @@
 #include "CiraRigLibrary.h"
 
 #include "AIController.h"
+#include "Animation/AnimInstance.h"
 #include "Camera/PlayerCameraManager.h"
 #include "CollisionQueryParams.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -123,4 +124,22 @@ void UCiraRigLibrary::SyncControlRotationToPlayerView(APawn* Pawn)
 	Player->GetPlayerViewPoint(Location, Rotation);
 	Rotation.Roll = 0.0;
 	Player->SetControlRotation(Rotation);
+}
+
+float UCiraRigLibrary::ApplyBodyWalk(APawn* Pawn, USkeletalMeshComponent* Mesh)
+{
+	const UAnimInstance* Anim = Mesh ? Mesh->GetAnimInstance() : nullptr;
+	if (!Pawn || !Anim)
+	{
+		return 0.f;
+	}
+	const FVector Local(Anim->GetCurveValue(TEXT("CiraWalkX")), Anim->GetCurveValue(TEXT("CiraWalkY")), 0.0);
+	const float Yaw = Anim->GetCurveValue(TEXT("CiraWalkYaw"));
+
+	FVector Move = Mesh->GetComponentTransform().TransformVector(Local);
+	Move.Z = 0.0;
+	const FVector Before = Pawn->GetActorLocation();
+	Pawn->AddActorWorldOffset(Move, true);
+	Pawn->AddActorWorldRotation(FRotator(0.0, Yaw, 0.0));
+	return static_cast<float>(FVector::Distance(Before, Pawn->GetActorLocation()));
 }

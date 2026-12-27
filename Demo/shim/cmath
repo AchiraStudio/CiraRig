@@ -1,0 +1,10 @@
+// The few math functions the solvers use, imported from JavaScript.
+#pragma once
+extern "C" { double sin(double); double cos(double); double acos(double); double asin(double);
+double atan2(double, double); double exp(double); double pow(double, double); double remainder(double, double); }
+namespace std
+{
+	using ::sin; using ::cos; using ::acos; using ::asin; using ::atan2; using ::exp; using ::pow; using ::remainder;
+	inline double sqrt(double V) { return __builtin_sqrt(V); }
+	inline double fabs(double V) { return __builtin_fabs(V); }
+}
