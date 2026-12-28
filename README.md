@@ -184,6 +184,7 @@ where the player is looking from.
     Tests/                            standalone solver tests
     Demo/                             browser demo, built by Demo/build.sh
     Docs/Spec.md                      behaviour of each node
+    Docs/FocalRigNotes.md             FocalRig summary, comparison and roadmap
 
 ## License
 
